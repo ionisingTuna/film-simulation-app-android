@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' version '8.6.1' }
+
+android {
+    namespace 'dev.mannion.filmroll'
+    compileSdk 35
+    buildFeatures { buildConfig true }
+    buildToolsVersion '34.0.0'
+    defaultConfig {
+        applicationId 'dev.mannion.filmroll'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+    }
+    sourceSets.main {
+        manifest.srcFile 'AndroidManifest.xml'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
