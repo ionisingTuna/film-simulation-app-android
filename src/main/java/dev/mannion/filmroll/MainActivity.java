@@ -55,6 +55,8 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     private int generation;
     private boolean active, busy, previewReady, destroyed;
     private byte[] negative;
+    private boolean savingToGallery;
+    private record RetainedFrame(byte[] jpeg, int stockIndex, int cameraId) {}
 
     @Override public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
@@ -69,7 +71,19 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
             if (info.facing == Camera.CameraInfo.CAMERA_FACING_FRONT && frontId < 0) frontId = i;
         }
         cameraId = backId >= 0 ? backId : frontId;
+        // Retain the JPEG outside the saved-state Bundle so large photos never go through Binder.
+        if (getLastNonConfigurationInstance() instanceof RetainedFrame frame) {
+            negative = frame.jpeg();
+            stockIndex = frame.stockIndex();
+            cameraId = frame.cameraId();
+            renderReview();
+        }
         sync();
+    }
+
+    @Override public Object onRetainNonConfigurationInstance() {
+        // An explicit gallery write owns its frame until it completes. Do not offer to save it twice.
+        return negative != null && !savingToGallery ? new RetainedFrame(negative, stockIndex, cameraId) : null;
     }
 
     private void ui() {
@@ -357,6 +371,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     private void save() {
         byte[] jpeg = negative;
         FilmStock look = stocks[stockIndex];
+        savingToGallery = true;
         busy = true; message("Saving " + look.label + "…"); sync();
         lab.execute(() -> {
             boolean saved;
@@ -368,6 +383,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
             final boolean success = saved;
             runOnUiThread(() -> {
                 if (destroyed) return;
+                savingToGallery = false;
                 if (success) { discard(); message("Saved to gallery in Pictures / Film Roll."); }
                 else { busy = false; message("Couldn't save. Check available storage and try again."); sync(); }
             });
